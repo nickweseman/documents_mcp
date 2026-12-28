@@ -1,6 +1,6 @@
 # SPEC.md: documents_mcp
 
-Status: **DRAFT, awaiting sign-off** (2026-12-27). Nothing below is approved until the user signs off.
+Status: **approved 2026-12-27.** Phase 1 is built and awaiting the user's check.
 
 ## What and why
 
@@ -21,7 +21,7 @@ right document, formatted like the items around it, with everything else in the 
   paragraphs. It has no tables or checkbox controls. The other lists have not been inspected.
 - Some workbooks have macros, pivot tables and drawings. Libraries that rewrite the whole file can damage
   these.
-- Word is installed. Excel is assumed to be, and must be confirmed in Phase 1.
+- Word and Excel are both installed on the laptop.
 - Python 3.14 is installed on the laptop; the reference server uses 3.12 on the PC. `cloudflared` is not
   installed on the laptop.
 
@@ -30,8 +30,8 @@ right document, formatted like the items around it, with everything else in the 
 - **Python**, with the same stack and auth design as the reference server, `yahoo_mcp`.
 - **Allowed folders** come from the git-ignored `data/allowed_roots.txt`. With no file, nothing is served.
   Paths are resolved before checking, so `..`, links and absolute paths cannot escape.
-- **Word (`.docx`)** is edited in place with `python-docx`. A new item copies the formatting and list
-  settings of its neighbor.
+- **Word (`.docx`)** is edited by changing only `word/document.xml` inside the file; every other part is
+  copied unchanged. A new item copies the formatting and list settings of its neighbor.
 - **Excel (`.xlsx`, `.xlsm`)** is read with `openpyxl` and written through a private, hidden Excel instance
   with macros disabled, so pivots, macros and drawings survive.
 - **Old formats (`.doc`, `.xls`, `.xlsb`)** can be found by name, but not opened, in version 1.
@@ -81,12 +81,11 @@ Clone, create `data/allowed_roots.txt` for the PC, mint a new token, register th
 hostname's route to the PC tunnel. Remove the laptop's route only after the PC is verified. The two computers
 never serve the hostname at the same time.
 
-## Open questions
-
-1. Which folders are allowed: Documents plus the lists folder only, or more of OneDrive?
-2. Is Phase 2 on the laptop worth doing, or go from Phase 1 straight to the PC?
-
 ## Approved decisions
 
 - 2026-12-27: public GitHub repo, default branch `master`, served at the custom domain, following the same
   conventions as the other projects.
+- 2026-12-27: plan approved.
+- 2026-12-27: allowed folders are Documents and the one lists folder, not all of OneDrive.
+- 2026-12-27: Phase 2 runs on the laptop while the user is away, instead of waiting for the PC. It starts after
+  the user has checked Phase 1.
