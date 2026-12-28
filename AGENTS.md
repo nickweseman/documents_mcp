@@ -7,28 +7,28 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 
 - **Phase 1 (local stdio server) is done and in use on the laptop** (`577000e`, `0ef573d`). It is registered at user
   scope as `documents`, so every Claude Code session there has it.
-- **Phase 2 (HTTP, dual auth, tunnel) is live on the laptop at the custom domain since 2026-12-28** (built in
-  `9ca139e`). All exit criteria are met; it is waiting for the user's sign-off.
+- **Phase 2 (HTTP, dual auth, tunnel) is signed off 2026-12-28** and live on the laptop at the custom domain
+  (`9ca139e`, `e05b6c4`, `7e70c9c`). Verified by unit tests, the official MCP SDK client on the laptop (bearer and
+  OAuth), the global auth checklist's unauthenticated checks from the public address, and Muse as a real client,
+  which searched the real folders.
 - Tests: 73 pass (28 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
-- 2026-12-28: Muse connected as a real client, listed all nine tools and searched the real folders, as reported by the
-  user. It has not used a write tool. The sign-in method was not stated.
-- Checked through the public address without credentials on 2026-12-28:
-  - 302 to the Access PIN: `/`, `/health`, `/oauth/authorize` (GET and POST) and unknown paths. Path tricks such as
-    `/mcp/../oauth/authorize` and `%61uthorize` do not get around it.
-  - 200: the three `/.well-known/oauth-*` documents, showing only the custom domain. The server answers
-    `/oauth/token` (401) and `/oauth/register` (400 for an empty body).
-  - `/mcp` with no token or a wrong one: 401 with `resource_metadata`.
-- Checked on the laptop only: a valid bearer token, the full OAuth flow with the official MCP SDK client, an Excel
-  edit under windowless `pythonw`, and that rerunning the `DocumentsMCP` task replaces the old server.
-- By unit test only: expired, revoked and wrong-audience tokens, and a read-only sign-in being refused by all six
-  write tools.
 - **Not verified:** a write through the domain, OAuth in a real app (untested in Gemini), start after a restart, the user's own check
   in Word, any edit to a real file, editing while OneDrive syncs, and a file open with AutoSave on (see Gotchas).
 
 ## Where work picks up next
 
-1. The user signs off Phase 2.
-2. Phase 3 (home PC) follows `SPEC.md`. The laptop tunnel is named `laptop`; the PC's is `home-pc`.
+Phase 3: move to the home PC, in a new session on the PC. `SPEC.md` has the steps. What Phase 2 adds to them:
+
+1. On the PC: clone, create `.venv`, and write `data/allowed_roots.txt` (the PC's own folder paths) and
+   `data/public_url.txt` (same address). Do not copy the signing key or `oauth_store.json`: apps using OAuth sign in
+   again.
+2. Run the tests there. Word and Excel must be installed, and OneDrive must hold the same folders.
+3. The agent runs `mint_token` itself and tells the user the token is on their clipboard. Clients need the new token.
+4. Run `install-task.ps1`, start the task and check `http://127.0.0.1:8892/health`.
+5. Ask the user before changing Cloudflare. Then add the route to the `home-pc` tunnel and point the hostname's CNAME
+   at that tunnel. The three Access apps stay as they are.
+6. Verify from outside and with a real client. Only then remove the laptop's route, tunnel, `cloudflared` service and
+   `DocumentsMCP` task. The laptop's local stdio server can stay.
 
 ## Layout
 
@@ -108,3 +108,4 @@ None yet.
 - 2026-12-27: Phase 2 built and tested locally.
 - 2026-12-28: Access apps, laptop tunnel and route created; Phase 2 live.
 - 2026-12-28: first real client (Muse) connected and searched.
+- 2026-12-28: Phase 2 signed off.
