@@ -3,7 +3,7 @@
 Self-hosted MCP server that gives the user's LLM clients read and write access to Word and Excel files in
 allowed folders. It runs on a Windows laptop first and moves to the home PC later.
 
-## Status (as of 2026-12-27)
+## Status (as of 2026-12-28)
 
 - **Phase 1 (local stdio server) is done and in use on the laptop** (`577000e`, `0ef573d`). It is registered at user
   scope as `documents`, so every Claude Code session there has it.
