@@ -8,8 +8,10 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 - **Phase 1 (local stdio server) is done and in use on the laptop** (`577000e`, `0ef573d`). It is registered at user
   scope as `documents`, so every Claude Code session there has it.
 - **Phase 2 (HTTP, dual auth, tunnel) is live on the laptop at the custom domain since 2026-12-28** (built in
-  `9ca139e`). It is not signed off: no real client has connected through the domain yet.
+  `9ca139e`). All exit criteria are met; it is waiting for the user's sign-off.
 - Tests: 73 pass (28 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
+- 2026-12-28: Muse connected as a real client, listed all nine tools and searched the real folders, as reported by the
+  user. It has not used a write tool. The sign-in method was not stated.
 - Checked through the public address without credentials on 2026-12-28:
   - 302 to the Access PIN: `/`, `/health`, `/oauth/authorize` (GET and POST) and unknown paths. Path tricks such as
     `/mcp/../oauth/authorize` and `%61uthorize` do not get around it.
@@ -20,13 +22,12 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
   edit under windowless `pythonw`, and that rerunning the `DocumentsMCP` task replaces the old server.
 - By unit test only: expired, revoked and wrong-audience tokens, and a read-only sign-in being refused by all six
   write tools.
-- **Not verified:** any real client through the domain (bearer or OAuth), start after a restart, the user's own check
+- **Not verified:** a write through the domain, OAuth in a real app (untested in Gemini), start after a restart, the user's own check
   in Word, any edit to a real file, editing while OneDrive syncs, and a file open with AutoSave on (see Gotchas).
 
 ## Where work picks up next
 
-1. The user connects a real client through the domain, with the bearer token or OAuth, and runs a read. That is the
-   last Phase 2 exit criterion; then the user signs off.
+1. The user signs off Phase 2.
 2. Phase 3 (home PC) follows `SPEC.md`. The laptop tunnel is named `laptop`; the PC's is `home-pc`.
 
 ## Layout
@@ -106,3 +107,4 @@ None yet.
 - 2026-12-27: audit, spec and repo (`73e875a`); plan approved; Phase 1 built and switched to the real folders.
 - 2026-12-27: Phase 2 built and tested locally.
 - 2026-12-28: Access apps, laptop tunnel and route created; Phase 2 live.
+- 2026-12-28: first real client (Muse) connected and searched.

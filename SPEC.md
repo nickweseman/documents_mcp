@@ -1,6 +1,6 @@
 # SPEC.md: documents_mcp
 
-Status: **approved 2026-12-27.** Phase 1 is done; Phase 2 is live, waiting for a real client connection.
+Status: **approved 2026-12-27.** Phase 1 is done; Phase 2 is live, waiting for the user's sign-off.
 
 ## What and why
 
