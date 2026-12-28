@@ -5,23 +5,24 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 
 ## Status (as of 2026-12-27)
 
-- **Phase 1 (local stdio server) is built and awaiting the user's check.** Nothing is exposed to the internet.
+- **Phase 1 (local stdio server) is done and in use on the laptop** (built in `577000e`). Nothing is exposed to the
+  internet. The user had no time to check it and said on 2026-12-27 to assume it worked, so the agent ran the
+  acceptance request on a copy through a real Claude Code connection: right list, right section, saved.
 - Tests: 37 pass (28 files and Word, 9 Excel), on the laptop with Python 3.14, Word and Excel installed.
 - Also checked on 2026-12-27, on copies of real files:
   - The acceptance request, over stdio with the `.mcp.json` command, added the item to the right section. Word
     opened the result with matching font, color and bullet and the same page count. Undo restored the exact bytes.
   - A 2.4 MB workbook with macros and pivots kept its sheets, pivots, drawings, comments and formula count, and
     the source of all 26 macro modules was identical. It took about 4 seconds.
-- **Not verified:** use from a real Claude session, editing a file while OneDrive syncs it, and behavior when a
-  file is open with AutoSave on (see Gotchas).
-- `data/allowed_roots.txt` on the laptop points at a folder of copies until the user approves the real folders.
+- **Not verified:** the user's own check in Word, any edit to a real file, editing while OneDrive syncs, and
+  behavior when a file is open with AutoSave on (see Gotchas).
+- `data/allowed_roots.txt` on the laptop now lists the two real folders. Search was checked against them.
+- The server is registered at user scope as `documents`, so every Claude Code session on the laptop has it.
 
 ## Where work picks up next
 
-1. The user tries the acceptance request in a new Claude session opened in this folder, and checks it in Word.
-2. On their approval, switch `data/allowed_roots.txt` to the real folders (the lines are there, commented out) and
-   register the server for all of their Claude sessions, not only this folder.
-3. Phase 2: HTTP, dual auth, tunnel and Access on the laptop. `SPEC.md` has the exit criteria.
+Phase 2: HTTP, dual auth, tunnel and Access on the laptop. `SPEC.md` has the exit criteria. `cloudflared` must be
+installed first.
 
 ## Layout
 
@@ -32,7 +33,7 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 - `documents_mcp/excel_worker.py`: a separate process that edits a **copy** in a private hidden Excel.
 - `tests/`: invented files only.
 - `.mcp.json`: offers the server to Claude Code sessions opened in this folder.
-- `data/` (git-ignored): `allowed_roots.txt`, `backups/` (newest 500 edits), `work/`, `test-docs/`.
+- `data/` (git-ignored): `allowed_roots.txt`, `backups/` (newest 500 edits), `work/`.
 
 ## Rules (do not regress)
 
@@ -47,6 +48,8 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 
 - Setup: `python -m venv .venv`, then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 - Tests: `.\.venv\Scripts\python.exe -m pytest -q`. The two test files can run at the same time.
+- User-scope registration: `claude mcp add --scope user documents --env PYTHONPATH=<repo> --
+  <repo>\.venv\Scripts\python.exe -m documents_mcp.server`.
 - The auth reference for Phase 2 is the public `yahoo_mcp` repo (`outlook_mcp/auth.py`, `outlook_mcp/oauth.py`).
 
 ## Gotchas
@@ -72,4 +75,4 @@ None yet.
 
 ## History
 
-- 2026-12-27: audit, spec and repo (`73e875a`); plan approved; Phase 1 built.
+- 2026-12-27: audit, spec and repo (`73e875a`); plan approved; Phase 1 built and switched to the real folders.
