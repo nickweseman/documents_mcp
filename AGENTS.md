@@ -5,24 +5,32 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 
 ## Status (as of 2026-12-27)
 
-- **Phase 1 (local stdio server) is done and in use on the laptop** (built in `577000e`). Nothing is exposed to the
-  internet. The user had no time to check it and said on 2026-12-27 to assume it worked, so the agent ran the
-  acceptance request on a copy through a real Claude Code connection: right list, right section, saved.
-- Tests: 37 pass (28 files and Word, 9 Excel), on the laptop with Python 3.14, Word and Excel installed.
-- Also checked on 2026-12-27, on copies of real files:
-  - The acceptance request, over stdio with the `.mcp.json` command, added the item to the right section. Word
-    opened the result with matching font, color and bullet and the same page count. Undo restored the exact bytes.
-  - A 2.4 MB workbook with macros and pivots kept its sheets, pivots, drawings, comments and formula count, and
-    the source of all 26 macro modules was identical. It took about 4 seconds.
-- **Not verified:** the user's own check in Word, any edit to a real file, editing while OneDrive syncs, and
-  behavior when a file is open with AutoSave on (see Gotchas).
-- `data/allowed_roots.txt` on the laptop now lists the two real folders. Search was checked against them.
-- The server is registered at user scope as `documents`, so every Claude Code session on the laptop has it.
+- **Phase 1 (local stdio server) is done and in use on the laptop** (`577000e`, `0ef573d`). It is registered at user
+  scope as `documents`, so every Claude Code session there has it.
+- **Phase 2 (HTTP, dual auth, tunnel) is built and tested locally, but not live.** Nothing is exposed to the internet:
+  there is no tunnel, hostname, Access app or bearer token yet.
+- Tests: 73 pass (28 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
+- Also checked on 2026-12-27: the server ran under windowless `pythonw` on `127.0.0.1:8892` with invented files. The
+  official MCP SDK client registered, signed in with OAuth and edited a workbook through Excel, then did the same
+  with a static token.
+- The `DocumentsMCP` task is registered (author `_Nick`, `StopExisting`) but has not been run. It exits until a
+  token exists.
+- **Not verified:** anything through Cloudflare, any real client over HTTP, the task itself, the user's own check in
+  Word, any edit to a real file, editing while OneDrive syncs, and a file open with AutoSave on (see Gotchas).
 
 ## Where work picks up next
 
-Phase 2: HTTP, dual auth, tunnel and Access on the laptop. `SPEC.md` has the exit criteria. `cloudflared` must be
-installed first.
+Finish Phase 2, in this order, so the hostname is never reachable without its gates:
+
+1. The user picks the hostname and approves the Cloudflare changes.
+2. Create the three Access apps with the existing reusable policies (see the global rules). Whole host: Nick only,
+   One-time PIN, instant auth, 730h. `/mcp`: AI bypass. `/.well-known/oauth-*`, `/oauth/token` and
+   `/oauth/register`: AI bypass.
+3. Put `https://<custom domain>` in `data/public_url.txt`.
+4. The user runs `mint_token`, then the task starts the server.
+5. Create a laptop tunnel, separate from `home-pc`. The user installs `cloudflared` as a service (UAC).
+6. Add the route to `http://127.0.0.1:8892` and its DNS record last. Host header override stays empty.
+7. Run the global MCP auth checklist from outside, then the user connects a real client.
 
 ## Layout
 
@@ -31,9 +39,16 @@ installed first.
 - `documents_mcp/word.py`: `.docx` paragraphs, sections and edits.
 - `documents_mcp/excel.py`: reads with `openpyxl`; runs `excel_worker.py` for edits.
 - `documents_mcp/excel_worker.py`: a separate process that edits a **copy** in a private hidden Excel.
+- `documents_mcp/http_server.py`: the same tools over HTTP on `127.0.0.1:8892`. Run by the task.
+- `documents_mcp/auth.py`: the token check in front of every HTTP route, and `require_scope`.
+- `documents_mcp/oauth.py`: OAuth 2.1 server: discovery, registration, consent page, tokens.
+- `documents_mcp/mint_token.py`: creates the bearer token, or with `--oauth-client` a fixed client ID and secret.
+- `documents_mcp/windows.py`: Credential Manager, and stopping the previous server.
+- `install-task.ps1`: registers the `DocumentsMCP` task.
 - `tests/`: invented files only.
 - `.mcp.json`: offers the server to Claude Code sessions opened in this folder.
-- `data/` (git-ignored): `allowed_roots.txt`, `backups/` (newest 500 edits), `work/`.
+- `data/` (git-ignored): `allowed_roots.txt`, `backups/` (newest 500 edits), `work/`, `public_url.txt` (without it
+  OAuth is off), `oauth_signing_key.txt`, `oauth_store.json`, `server.pid`, `server.log`.
 
 ## Rules (do not regress)
 
@@ -43,17 +58,30 @@ installed first.
 - With no `data/allowed_roots.txt`, nothing is served. Folder links (junctions) are not followed out of a root.
 - Document content is returned inside `<untrusted_document_content>`.
 - Formulas that reach outside the workbook are refused.
+- The HTTP server binds `127.0.0.1` only. Every route except `/health` and the OAuth routes needs a token.
+- `/oauth/authorize` relies on Cloudflare Access for the PIN, so the Access app must exist before the route does.
+- A tool is registered through `tool(READ | ADD | CHANGE)` in `server.py`, which sets its scope. `docs:write` starts
+  unticked on the consent page.
 
 ## Working rules
 
 - Setup: `python -m venv .venv`, then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
-- Tests: `.\.venv\Scripts\python.exe -m pytest -q`. The two test files can run at the same time.
+- Tests: `.\.venv\Scripts\python.exe -m pytest -q`. The three test files can run at the same time.
+- New bearer token: `.\.venv\Scripts\python.exe -m documents_mcp.mint_token`, then
+  `Start-ScheduledTask -TaskName DocumentsMCP`. Only the hash is stored (`documents-mcp:token-hash`).
+- **End every OAuth sign-in at once:** delete `data/oauth_signing_key.txt` and `data/oauth_store.json`, then restart
+  the task. The bearer token is not affected.
 - User-scope registration: `claude mcp add --scope user documents --env PYTHONPATH=<repo> --
   <repo>\.venv\Scripts\python.exe -m documents_mcp.server`.
 - The auth reference for Phase 2 is the public `yahoo_mcp` repo (`outlook_mcp/auth.py`, `outlook_mcp/oauth.py`).
 
 ## Gotchas
 
+- Differences from the `yahoo_mcp` auth code, on purpose: a replayed code ends its sign-in, a damaged
+  `oauth_store.json` stops startup, sign-in requests are limited to 64 KB, unapproved registrations over an hour old
+  make room when the limit is reached, and the consent page shows where the app will return to.
+- Do not add `form-action` to the consent page's CSP. Chromium applies it to the redirect back to the app.
+- The venv's `pythonw.exe` starts a child process that Task Scheduler does not stop, hence `--replace`.
 - **Excel through `win32com` ignores named arguments** here, without an error. Pass them by position, or a
   password-protected file hangs on a hidden prompt.
 - Files are rewritten in place, not replaced, so OneDrive sees an edit to the same file.
@@ -76,3 +104,4 @@ None yet.
 ## History
 
 - 2026-12-27: audit, spec and repo (`73e875a`); plan approved; Phase 1 built and switched to the real folders.
+- 2026-12-27: Phase 2 built and tested locally.

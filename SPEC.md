@@ -1,6 +1,6 @@
 # SPEC.md: documents_mcp
 
-Status: **approved 2026-12-27.** Phase 1 is done; Phase 2 is next.
+Status: **approved 2026-12-27.** Phase 1 is done; Phase 2 is built but not live.
 
 ## What and why
 

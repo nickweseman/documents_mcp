@@ -1,11 +1,12 @@
-"""The MCP tools. Phase 1 runs over stdio, for clients on the same computer."""
+"""The MCP tools, and the stdio server for clients on the same computer. http_server.py serves them remotely."""
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Callable, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
@@ -60,8 +61,21 @@ def untrusted(payload: dict) -> str:
             f"<untrusted_document_content>\n{body}\n</untrusted_document_content>")
 
 
-def build(data_dir: Path = DATA) -> MCPServer:
+def build(data_dir: Path = DATA, check_scope: Callable[[str], None] | None = None) -> MCPServer:
+    """`check_scope` runs before every tool. Over stdio there is none: the client already runs as the user."""
     mcp = MCPServer("Documents", instructions=INSTRUCTIONS)
+
+    def tool(annotations: ToolAnnotations):
+        scope = "docs:read" if annotations is READ else "docs:write"
+
+        def register(fn):
+            @functools.wraps(fn)
+            def checked(*args, **kwargs):
+                if check_scope:
+                    check_scope(scope)
+                return fn(*args, **kwargs)
+            return mcp.tool(annotations=annotations)(checked)
+        return register
 
     def store() -> Store:
         return Store(load_roots(data_dir / "allowed_roots.txt"), data_dir)  # folder changes apply at once
@@ -77,7 +91,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
         if digest(data) != version:
             raise DocError("The file has changed since you read it. Read it again, then redo the edit.")
 
-    @mcp.tool(annotations=READ)
+    @tool(READ)
     def find_documents(
         query: Annotated[str, Field(description="Words from the name, like 'xmas packing list'")] = "",
         kind: Literal["any", "word", "excel"] = "any",
@@ -92,7 +106,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
 
         return untrusted(store().find(query, kind, limit, text_of if search_inside else None))
 
-    @mcp.tool(annotations=READ)
+    @tool(READ)
     def read_document(path: str) -> str:
         """Read a Word document as numbered paragraphs, marking headings, list items and crossed-out items."""
         s, p, data = opened(path, WORD_EXT, "Word")
@@ -108,7 +122,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
             out["more"] = "The document is longer than this. Only the first part is shown."
         return untrusted(out)
 
-    @mcp.tool(annotations=READ)
+    @tool(READ)
     def read_workbook(
         path: str,
         sheet: str | None = None,
@@ -121,7 +135,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
         return untrusted({"path": s.ref(p), "version": digest(data),
                           **excel.read(data, sheet, cells, search, formulas)})
 
-    @mcp.tool(annotations=ADD)
+    @tool(ADD)
     def add_list_item(
         path: str,
         text: str,
@@ -144,7 +158,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
         s.commit(p, data, new, f"Added {result['added']!r}")
         return untrusted({"saved": s.ref(p), "version": digest(new), **result})
 
-    @mcp.tool(annotations=CHANGE)
+    @tool(CHANGE)
     def edit_document(path: str, version: str, edits: list[Edit]) -> str:
         """Replace, delete or insert paragraphs in a Word document. All paragraph numbers refer to the document as
         read_document returned it, along with its `version`."""
@@ -156,7 +170,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
         s.commit(p, data, new, f"{len(done)} paragraph edit(s)")
         return untrusted({"saved": s.ref(p), "version": digest(new), "changes": done})
 
-    @mcp.tool(annotations=CHANGE)
+    @tool(CHANGE)
     def write_cells(path: str, version: str, sheet: str, cells: list[CellValue], replace_formulas: bool = False) -> str:
         """Set cells in an Excel sheet. Needs the `version` that read_workbook returned. Takes several seconds."""
         s, p, data = opened(path, EXCEL_EXT, "Excel")
@@ -174,7 +188,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
         s.commit(p, data, new, f"Set {len(cells)} cell(s) on {result['sheet']}")
         return untrusted({"saved": s.ref(p), "version": digest(new), **result})
 
-    @mcp.tool(annotations=ADD)
+    @tool(ADD)
     def append_row(
         path: str,
         sheet: str,
@@ -193,7 +207,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
         s.commit(p, data, new, f"Added row {result['row']} on {result['sheet']}")
         return untrusted({"saved": s.ref(p), "version": digest(new), **result})
 
-    @mcp.tool(annotations=ADD)
+    @tool(ADD)
     def create_document(
         path: Annotated[str, Field(description="Folder label, existing folders and new file name, ending in .docx or .xlsx")],
         blocks: Annotated[list[Block] | None, Field(description="Contents, for Word")] = None,
@@ -210,7 +224,7 @@ def build(data_dir: Path = DATA) -> MCPServer:
             raise DocError("Give `blocks` for a .docx file, or `rows` for an .xlsx file.")
         return untrusted({"created": s.ref(s.create(path, data)), "version": digest(data)})
 
-    @mcp.tool(annotations=CHANGE)
+    @tool(CHANGE)
     def undo_last_change(path: str) -> str:
         """Reverse this server's latest edit to a file, if nothing has changed the file since."""
         s = store()
