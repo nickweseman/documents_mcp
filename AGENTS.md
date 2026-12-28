@@ -7,30 +7,27 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
 
 - **Phase 1 (local stdio server) is done and in use on the laptop** (`577000e`, `0ef573d`). It is registered at user
   scope as `documents`, so every Claude Code session there has it.
-- **Phase 2 (HTTP, dual auth, tunnel) is built and tested locally, but not live.** Nothing is exposed to the internet:
-  there is no tunnel, hostname, Access app or bearer token yet.
+- **Phase 2 (HTTP, dual auth, tunnel) is live on the laptop at the custom domain since 2026-12-28** (built in
+  `9ca139e`). It is not signed off: no real client has connected through the domain yet.
 - Tests: 73 pass (28 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
-- Also checked on 2026-12-27: the server ran under windowless `pythonw` on `127.0.0.1:8892` with invented files. The
-  official MCP SDK client registered, signed in with OAuth and edited a workbook through Excel, then did the same
-  with a static token.
-- The `DocumentsMCP` task is registered (author `_Nick`, `StopExisting`) but has not been run. It exits until a
-  token exists.
-- **Not verified:** anything through Cloudflare, any real client over HTTP, the task itself, the user's own check in
-  Word, any edit to a real file, editing while OneDrive syncs, and a file open with AutoSave on (see Gotchas).
+- Checked through the public address without credentials on 2026-12-28:
+  - 302 to the Access PIN: `/`, `/health`, `/oauth/authorize` (GET and POST) and unknown paths. Path tricks such as
+    `/mcp/../oauth/authorize` and `%61uthorize` do not get around it.
+  - 200: the three `/.well-known/oauth-*` documents, showing only the custom domain. The server answers
+    `/oauth/token` (401) and `/oauth/register` (400 for an empty body).
+  - `/mcp` with no token or a wrong one: 401 with `resource_metadata`.
+- Checked on the laptop only: a valid bearer token, the full OAuth flow with the official MCP SDK client, an Excel
+  edit under windowless `pythonw`, and that rerunning the `DocumentsMCP` task replaces the old server.
+- By unit test only: expired, revoked and wrong-audience tokens, and a read-only sign-in being refused by all six
+  write tools.
+- **Not verified:** any real client through the domain (bearer or OAuth), start after a restart, the user's own check
+  in Word, any edit to a real file, editing while OneDrive syncs, and a file open with AutoSave on (see Gotchas).
 
 ## Where work picks up next
 
-Finish Phase 2, in this order, so the hostname is never reachable without its gates:
-
-1. The user picks the hostname and approves the Cloudflare changes.
-2. Create the three Access apps with the existing reusable policies (see the global rules). Whole host: Nick only,
-   One-time PIN, instant auth, 730h. `/mcp`: AI bypass. `/.well-known/oauth-*`, `/oauth/token` and
-   `/oauth/register`: AI bypass.
-3. Put `https://<custom domain>` in `data/public_url.txt`.
-4. The user runs `mint_token`, then the task starts the server.
-5. Create a laptop tunnel, separate from `home-pc`. The user installs `cloudflared` as a service (UAC).
-6. Add the route to `http://127.0.0.1:8892` and its DNS record last. Host header override stays empty.
-7. Run the global MCP auth checklist from outside, then the user connects a real client.
+1. The user connects a real client through the domain, with the bearer token or OAuth, and runs a read. That is the
+   last Phase 2 exit criterion; then the user signs off.
+2. Phase 3 (home PC) follows `SPEC.md`. The laptop tunnel is named `laptop`; the PC's is `home-pc`.
 
 ## Layout
 
@@ -59,7 +56,7 @@ Finish Phase 2, in this order, so the hostname is never reachable without its ga
 - Document content is returned inside `<untrusted_document_content>`.
 - Formulas that reach outside the workbook are refused.
 - The HTTP server binds `127.0.0.1` only. Every route except `/health` and the OAuth routes needs a token.
-- `/oauth/authorize` relies on Cloudflare Access for the PIN, so the Access app must exist before the route does.
+- `/oauth/authorize` relies on Cloudflare Access for the PIN, so never remove that Access app while the route exists.
 - A tool is registered through `tool(READ | ADD | CHANGE)` in `server.py`, which sets its scope. `docs:write` starts
   unticked on the consent page.
 
@@ -92,10 +89,13 @@ Finish Phase 2, in this order, so the hostname is never reachable without its ga
 
 ## Environment
 
-- Laptop: Windows 11, PowerShell 5.1, Python 3.14. `gh`, `uv` and `cloudflared` are not installed.
+- Laptop: Windows 11, PowerShell 5.1, Python 3.14. `gh` and `uv` are not installed.
+- `cloudflared` runs as an automatic Windows service (tunnel `laptop`). The route and settings are in the Cloudflare
+  dashboard, not on the laptop. The server itself needs the user signed in.
+- Cloudflare Access apps: "Documents" (whole host, PIN), "Documents MCP" and "Documents OAuth" (AI bypass).
 - The Documents folder is inside OneDrive, and most files are cloud-only (attribute `0x400000`). Opening one
   downloads it, so `search_inside` skips them and says how many.
-- Ports used by sibling servers, per their `AGENTS.md`: 3000, 8000, 8765, 8842, 8891. This project plans 8892.
+- Ports used by sibling servers, per their `AGENTS.md`: 3000, 8000, 8765, 8842, 8891. This project uses 8892.
 
 ## Decided: do not raise again
 
@@ -105,3 +105,4 @@ None yet.
 
 - 2026-12-27: audit, spec and repo (`73e875a`); plan approved; Phase 1 built and switched to the real folders.
 - 2026-12-27: Phase 2 built and tested locally.
+- 2026-12-28: Access apps, laptop tunnel and route created; Phase 2 live.

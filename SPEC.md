@@ -1,6 +1,6 @@
 # SPEC.md: documents_mcp
 
-Status: **approved 2026-12-27.** Phase 1 is done; Phase 2 is built but not live.
+Status: **approved 2026-12-27.** Phase 1 is done; Phase 2 is live, waiting for a real client connection.
 
 ## What and why
 
@@ -90,3 +90,4 @@ never serve the hostname at the same time.
 - 2026-12-27: Phase 2 runs on the laptop while the user is away, instead of waiting for the PC. It starts after
   the user has checked Phase 1.
 - 2026-12-27: the user skipped their own Phase 1 check ("assume that worked"); real folders switched on.
+- 2026-12-28: the user approved the hostname, the three Access apps, a separate laptop tunnel and its route.
