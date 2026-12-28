@@ -29,8 +29,18 @@ Phase 3: move to the home PC, in a new session on the PC. `SPEC.md` has the step
 4. Run `install-task.ps1`, start the task and check `http://127.0.0.1:8892/health`.
 5. Ask the user before changing Cloudflare. Then add the route to the `home-pc` tunnel and point the hostname's CNAME
    at that tunnel. The three Access apps stay as they are.
-6. Verify from outside and with a real client. Only then remove the laptop's route, tunnel, `cloudflared` service and
-   `DocumentsMCP` task. The laptop's local stdio server can stay.
+6. Verify from outside and with a real client on the PC's server. OAuth apps must be approved again, and any app with
+   a bearer token needs the new one.
+7. Only then retire the laptop. A session on the PC cannot do the laptop's part, so the user does it there or opens a
+   session there:
+   - Laptop: `Stop-ScheduledTask DocumentsMCP`, then `Unregister-ScheduledTask DocumentsMCP`. If port 8892 is still
+     listening, stop the process recorded in `data/server.pid`.
+   - Laptop, as administrator: `cloudflared.exe service uninstall`.
+   - Laptop: delete the `documents-mcp:token-hash` credential, `data/public_url.txt`, `data/oauth_signing_key.txt` and
+     `data/oauth_store.json`. Keep `data/allowed_roots.txt` and `data/backups/`: the local stdio server uses them, and
+     the backups are the only undo for edits made there.
+   - Cloudflare, with the user's approval: delete the `laptop` tunnel. Never touch the other `home-pc` routes.
+   - Undo history does not move to the PC. Undo there covers only edits made there.
 
 ## Layout
 
