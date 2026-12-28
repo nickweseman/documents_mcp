@@ -11,15 +11,17 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
   (`9ca139e`, `e05b6c4`, `7e70c9c`). Verified by unit tests, the official MCP SDK client on the laptop (bearer and
   OAuth), the global auth checklist's unauthenticated checks from the public address, and Muse as a real client,
   which searched the real folders. Claude and Gemini also connected with OAuth through the domain (2026-12-28,
-  confirmed by the user).
+  confirmed by the user), and the user reported a successful edit through a connected app.
 - Tests: 73 pass (28 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
-- **Not verified:** a write through the domain, start after a restart, the user's own check in Word, any edit to a real file, editing while OneDrive syncs, and a file open with AutoSave on (see Gotchas).
+- **Not verified:** start after a restart, editing while OneDrive syncs, and a file open with AutoSave on (see
+  Gotchas).
 
 ## Where work picks up next
 
 Phase 3: move to the home PC, in a new session on the PC. `SPEC.md` has the steps. What Phase 2 adds to them:
 
-1. On the PC: clone, create `.venv`, and write `data/allowed_roots.txt` (the PC's own folder paths) and
+1. The folder labels and paths are not in the repo. Read them from the laptop's `data/allowed_roots.txt` or ask the
+   user, and keep the same labels. On the PC: clone, create `.venv`, and write `data/allowed_roots.txt` (the PC's own folder paths) and
    `data/public_url.txt` (same address). Do not copy the signing key or `oauth_store.json`: apps using OAuth sign in
    again.
 2. Run the tests there. Word and Excel must be installed, and OneDrive must hold the same folders.
@@ -87,10 +89,10 @@ Phase 3: move to the home PC, in a new session on the PC. `SPEC.md` has the step
   sync through the cloud without holding the local file, so a missed case is possible.
 - Editing an old file makes it the newest. Clients are told to prefer the year in the name over the date.
 - Excel rewrites the macro container when it saves, so its bytes differ although the code is the same.
-- **New hostname, `DNS_PROBE_FINISHED_NXDOMAIN` in the browser:** the home router can keep an old "does not exist"
+- **New hostname, `DNS_PROBE_FINISHED_NXDOMAIN` in the browser:** the local router can keep an old "does not exist"
   answer after the DNS record is created. Do not look a new hostname up before creating its record. Compare the router
-  with `Resolve-DnsName <host> -Server 1.1.1.1`, then wait or use another network. The user cannot restart that router,
-  and an organization manages Edge's secure DNS setting. OAuth clients register fine meanwhile; only the approval
+  with `Resolve-DnsName <host> -Server 1.1.1.1`, then wait or use another network. The laptop is
+  often on networks the user does not control, and an organization manages Edge's secure DNS setting. OAuth clients register fine meanwhile; only the approval
   page fails.
 
 ## Environment
@@ -115,3 +117,4 @@ None yet.
 - 2026-12-28: first real client (Muse) connected and searched.
 - 2026-12-28: Phase 2 signed off.
 - 2026-12-28: Claude and Gemini connected with OAuth.
+- 2026-12-28: first edit through a connected app, reported by the user.
