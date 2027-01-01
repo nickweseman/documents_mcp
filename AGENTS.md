@@ -12,7 +12,9 @@ allowed folders. It runs on a Windows laptop first and moves to the home PC late
   OAuth), the global auth checklist's unauthenticated checks from the public address, and Muse as a real client,
   which searched the real folders. Claude and Gemini also connected with OAuth through the domain (2026-12-28,
   confirmed by the user), and the user reported a successful edit through a connected app.
-- Tests: 73 pass (28 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
+- **Text index (2027-01-01, requested by the user):** `search_inside` saves each file's words in `data/text_index.db`, so later
+  searches open only new or changed files.
+- Tests: 75 pass (30 files and Word, 9 Excel, 36 HTTP and auth), on the laptop.
 - **Not verified:** start after a restart, editing while OneDrive syncs, and a file open with AutoSave on (see
   Gotchas).
 
@@ -46,6 +48,7 @@ Phase 3: move to the home PC, in a new session on the PC. `SPEC.md` has the step
 
 - `documents_mcp/server.py`: the nine tools and the instructions clients see.
 - `documents_mcp/store.py`: allowed folders, search, exclusive in-place writes, backups, undo.
+- `documents_mcp/text_index.py`: the saved words of each file. Only a cache: it can be deleted. Raise `VERSION` if `tokens` changes.
 - `documents_mcp/word.py`: `.docx` paragraphs, sections and edits.
 - `documents_mcp/excel.py`: reads with `openpyxl`; runs `excel_worker.py` for edits.
 - `documents_mcp/excel_worker.py`: a separate process that edits a **copy** in a private hidden Excel.
@@ -113,6 +116,7 @@ Phase 3: move to the home PC, in a new session on the PC. `SPEC.md` has the step
 - Cloudflare Access apps: "Documents" (whole host, PIN), "Documents MCP" and "Documents OAuth" (AI bypass).
 - The Documents folder is inside OneDrive, and most files are cloud-only (attribute `0x400000`). Opening one
   downloads it, so `search_inside` skips them and says how many.
+- `data/text_index.db` holds the words of the user's documents. Treat it like `data/backups/`: never commit or copy it.
 - Ports used by sibling servers, per their `AGENTS.md`: 3000, 8000, 8765, 8842, 8891. This project uses 8892.
 
 ## Decided: do not raise again

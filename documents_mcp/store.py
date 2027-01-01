@@ -22,6 +22,8 @@ import win32file
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from .text_index import TextIndex
+
 WORD_EXT = {".docx"}
 EXCEL_EXT = {".xlsx", ".xlsm"}
 LEGACY_EXT = {".doc", ".xls", ".xlsb"}  # found by name, never opened
@@ -114,6 +116,7 @@ class Store:
         self.roots = roots
         self.backups = data_dir / "backups"
         self.work = data_dir / "work"
+        self.index = data_dir / "text_index.db"
 
     # ---- paths ----
 
@@ -169,21 +172,22 @@ class Store:
         wanted = [t for t in tokens(query) if t not in STOPWORDS]
         exts = {"word": WORD_EXT | {".doc"}, "excel": EXCEL_EXT | {".xls", ".xlsb"}}.get(kind)
         full, partial, skipped = [], [], 0
+        index = TextIndex(self.index) if text_of and wanted else None
         for path, ext, stat in self._walk():
             if exts and ext not in exts:
                 continue
             have = set(tokens(self.ref(path)))
             missing = [w for w in wanted if w not in have]
             cloud = bool(stat.st_file_attributes & CLOUD_ONLY)
-            if missing and text_of and ext not in LEGACY_EXT:
+            if index and ext not in LEGACY_EXT:  # also when the name already matches, so the index stays complete
                 if cloud or stat.st_size > MAX_BYTES:
-                    skipped += 1
+                    skipped += bool(missing)
                 else:
                     try:
-                        body = set(tokens(text_of(path)))
+                        body = index.words(path, stat, lambda p: set(tokens(text_of(p))))
                         missing = [w for w in missing if w not in body]
                     except Exception:  # an unreadable file must not end the search
-                        skipped += 1
+                        skipped += bool(missing)
             row = {
                 "path": self.ref(path),
                 "modified": datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M"),
@@ -194,6 +198,8 @@ class Store:
                 full.append((stat.st_mtime, row))
             elif len(missing) < len(wanted):
                 partial.append((-len(missing), stat.st_mtime, row))
+        if index:
+            index.save(complete=exts is None)
         full.sort(key=lambda x: x[0], reverse=True)
         partial.sort(key=lambda x: x[:2], reverse=True)
         chosen = [r for _, r in full] or [r for _, _, r in partial]

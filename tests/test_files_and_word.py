@@ -1,5 +1,7 @@
 import io
+import sqlite3
 import zipfile
+from pathlib import Path
 
 import docx
 import pytest
@@ -252,4 +254,33 @@ def test_document_text_cannot_close_the_data_label():
 
 def test_search_inside(env, doc):
     assert env.call("find_documents", query="toothbrush")["total"] == 0
+    assert env.call("find_documents", query="toothbrush", search_inside=True)["total"] == 1
+
+
+def test_search_inside_reads_each_file_once_until_it_changes(env, doc):
+    reads = []
+
+    def find(query, kind="any"):
+        def text_of(path):
+            reads.append(path.name)
+            return docx.Document(path).paragraphs[1].text
+        return env.store().find(query, kind, 15, text_of)["total"]
+
+    assert find("snack") == 1 and len(reads) == 1
+    assert find("snack") == 1 and find("zebra") == 0 and len(reads) == 1, "the second search uses the saved words"
+
+    d = docx.Document(doc)
+    d.paragraphs[1].text = "Zebra crackers"
+    d.save(doc)
+    assert find("zebra") == 1 and find("snack") == 0 and len(reads) == 2, "a changed file is read again"
+
+    doc.rename(doc.with_name("moved.docx"))
+    assert find("zebra", kind="word") == 1
+    find("zebra")
+    with sqlite3.connect(env.data / "text_index.db") as db:
+        assert [Path(p).name for p, in db.execute("SELECT path FROM files")] == ["moved.docx"], "files that are gone are forgotten"
+
+
+def test_a_damaged_index_only_makes_the_search_slower(env, doc):
+    (env.data / "text_index.db").write_bytes(b"not a database" * 100)
     assert env.call("find_documents", query="toothbrush", search_inside=True)["total"] == 1
